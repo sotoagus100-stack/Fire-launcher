@@ -1,8 +1,7 @@
-name: Build Fire Launcher APK
+name: Convertir Fire Launcher a APK
 
 on:
   workflow_dispatch:
-  push:
 
 jobs:
   build:
@@ -12,27 +11,46 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Extraer Fire Launcher ZIP
+      - name: Buscar y extraer ZIP
         run: |
-          unzip -o fire-launcher.zip -d .
+          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No se encontró ningún archivo ZIP"
+            exit 1
+          fi
+          echo "Usando: $ZIP"
+          mkdir proyecto
+          unzip -q "$ZIP" -d proyecto
+
+      - name: Buscar proyecto Android
+        run: |
+          find proyecto -name "build.gradle" -o -name "settings.gradle"
+          find proyecto -name "gradlew" -type f
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Dar permisos a Gradle
-        run: chmod +x gradlew
+      - name: Preparar Gradle
+        run: |
+          GRADLEW=$(find proyecto -name "gradlew" -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "No se encontró gradlew"
+            exit 1
+          fi
+          chmod +x "$GRADLEW"
 
       - name: Compilar APK
-        run: ./gradlew assembleDebug
+        run: |
+          GRADLEW=$(find proyecto -name "gradlew" -type f | head -n 1)
+          DIR=$(dirname "$GRADLEW")
+          cd "$DIR"
+          ./gradlew assembleDebug
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: Fire-Launcher-APK
-          path: app/build/outputs/apk/debug/*.apk
-
-
-
+          path: proyecto/**/build/outputs/apk/debug/*.apk
